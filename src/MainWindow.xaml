@@ -1,0 +1,233 @@
+<Window x:Class="Flux.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Flux"
+    Title="FLUX" Width="1020" Height="790" MinWidth="874" MinHeight="520" WindowStartupLocation="CenterScreen"
+    Background="#0D141B" Foreground="#F1F7F9" FontFamily="Segoe UI" FontSize="14"
+    UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="57" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources><ResourceDictionary Source="Theme.xaml"/></Window.Resources>
+  <Window.Icon>
+    <DrawingImage>
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#112629" Geometry="M0,0 H44 V44 H0 Z"/>
+          <GeometryDrawing Brush="#72F2C7" Geometry="M6,15 L13,7 H39 L32,15 Z M6,26 L13,18 H30 L23,26 Z M6,37 L13,29 H20 L13,37 Z"/>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
+  </Window.Icon>
+  <DockPanel x:Name="Shell">
+    <Grid DockPanel.Dock="Top" Height="66" Margin="36,0,14,0">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Path Data="M 0,9 L 7,1 H 33 L 26,9 Z M 0,20 L 7,12 H 24 L 17,20 Z M 0,31 L 7,23 H 14 L 7,31 Z" Fill="{StaticResource Mint}"/>
+        <TextBlock Text="FLUX" FontFamily="Segoe UI Black" FontSize="23" Margin="9,0,0,1"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+        <Button x:Name="Settings" Style="{StaticResource Quiet}" Click="OpenSettings"><StackPanel Orientation="Horizontal">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE713;"/><TextBlock Text="Settings"/>
+        </StackPanel></Button>
+        <Border Background="{StaticResource Line}" Width="1" Height="20" Margin="16,0"/>
+        <Button Style="{StaticResource Quiet}" FontFamily="Segoe MDL2 Assets" Content="&#xE921;" Width="42" AutomationProperties.Name="Minimize" Click="Minimize"/>
+        <Button x:Name="MaxButton" Style="{StaticResource Quiet}" FontFamily="Segoe MDL2 Assets" Content="&#xE922;" Width="42" AutomationProperties.Name="Maximize or restore" Click="Maximize"/>
+        <Button Style="{StaticResource Quiet}" FontFamily="Segoe MDL2 Assets" Content="&#xE8BB;" Width="42" AutomationProperties.Name="Close" Click="Quit"/>
+      </StackPanel>
+    </Grid>
+
+    <Border DockPanel.Dock="Bottom" BorderBrush="#253038" BorderThickness="0,1,0,0" Padding="32,11">
+      <DockPanel>
+        <Button x:Name="AudioOnly" DockPanel.Dock="Right" Padding="15,7" Click="ToggleListening" Content="Start listening"/>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,10,0" Click="SoundSettings" Content="Sound settings"/>
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE995;" Foreground="{StaticResource Mint}"/>
+        <TextBlock x:Name="AudioStatus" Text="Audio bridge off" Style="{StaticResource Detail}"/>
+      </DockPanel>
+    </Border>
+    <Border x:Name="Notice" DockPanel.Dock="Bottom" Margin="34,4,34,12" Background="#1A2A33" Padding="14,9" CornerRadius="8" Visibility="Collapsed">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Dismiss" Style="{StaticResource Quiet}" Click="Dismiss"/>
+        <Button DockPanel.Dock="Right" x:Name="Reveal" Content="Show file" Click="ShowFile" Visibility="Collapsed"/>
+        <TextBlock Margin="0,0,10,0" x:Name="Message" AutomationProperties.LiveSetting="Polite"/>
+      </DockPanel>
+    </Border>
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Grid Margin="34,6,34,20" MaxWidth="1180" VerticalAlignment="Center">
+        <StackPanel x:Name="Home">
+          <Border CornerRadius="20" BorderThickness="1" BorderBrush="#2B4549" ClipToBounds="True">
+            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5"><GradientStop Color="#16232D"/><GradientStop Color="#112629" Offset="1"/></LinearGradientBrush></Border.Background>
+            <Grid MinHeight="260">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="51*"/><ColumnDefinition Width="49*"/></Grid.ColumnDefinitions>
+              <local:Portal Grid.Column="1" x:Name="Graphic" Margin="-15,0,12,0" IsHitTestVisible="False"/>
+              <StackPanel Margin="32,24,0,24" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <Border Background="#23353D" CornerRadius="14" Padding="11,5">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#ADC1CD" Margin="0,0,8,0"/>
+                      <TextBlock x:Name="StateLabel" FontWeight="SemiBold" FontSize="13" Text="Checking tools"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock x:Name="RecTime" Foreground="#FF8C91" FontSize="15" FontWeight="SemiBold" Margin="14,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <TextBlock x:Name="TitleText" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,4" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="Subtitle" Style="{StaticResource Detail}" FontSize="15" LineHeight="22" MaxWidth="425" HorizontalAlignment="Left"/>
+                <WrapPanel Margin="0,20,0,0">
+                  <Button x:Name="Primary" Style="{StaticResource Action}" Click="PrimaryClick">
+                    <StackPanel Orientation="Horizontal"><TextBlock x:Name="PrimaryIcon" Style="{StaticResource Icon}"/><TextBlock x:Name="PrimaryText"/></StackPanel>
+                  </Button>
+                  <Button x:Name="DevicesButton" Margin="9,0,0,0" Style="{StaticResource Quiet}" Click="OpenDevices" Content="Devices"/>
+                  <Button x:Name="Disconnect" Style="{StaticResource Quiet}" Click="DisconnectClick" Content="Disconnect"/>
+                </WrapPanel>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <DockPanel Margin="1,22,0,13">
+            <Button x:Name="ToolStatus" Click="OpenSettings" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Padding="7,4"/>
+            <TextBlock FontSize="20" FontWeight="SemiBold" Text="Session settings"/>
+          </DockPanel>
+          <Grid x:Name="Options">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" Foreground="{StaticResource Mint}"/>
+                  <TextBlock Style="{StaticResource Heading}" Text="Video quality"/>
+                </StackPanel>
+                <Border Style="{StaticResource Segments}">
+                  <UniformGrid Rows="1" x:Name="Qualities">
+                    <RadioButton Content="Fast" Click="QualityClick"/>
+                    <RadioButton Content="Balanced" Click="QualityClick"/>
+                    <RadioButton Content="Gaming" Click="QualityClick"/>
+                    <RadioButton Content="High" Click="QualityClick"/>
+                  </UniformGrid>
+                </Border>
+                <TextBlock x:Name="Limits" Style="{StaticResource Detail}"/>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,19"/>
+                <CheckBox x:Name="Full" Content="Start fullscreen" FontSize="16" AutomationProperties.Name="Start fullscreen"/>
+                <TextBlock Style="{StaticResource Detail}" Margin="0,8,0,0" Text="The mirror fits a separate window. Press F11 for fullscreen or Left Alt + W to trim black borders."/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+              <StackPanel>
+                <CheckBox x:Name="Record" AutomationProperties.Name="Record session" Click="RecordingClick">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE7C8;" Style="{StaticResource Icon}" Foreground="{StaticResource Mint}"/>
+                    <TextBlock Style="{StaticResource Heading}" Text="Record session"/>
+                  </StackPanel>
+                </CheckBox>
+                <DockPanel Margin="0,9,0,0">
+                  <Button DockPanel.Dock="Right" Content="Change" Click="ChooseFolder" Padding="11,5"/>
+                  <Path Stroke="{StaticResource Muted}" StrokeThickness="1.4" Data="M1,4 H7 L9,6 H17 V17 H1 Z M1,8 H17" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="Location" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" Margin="0,0,12,0"/>
+                </DockPanel>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,15"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="&#xE767;" Style="{StaticResource Icon}" Foreground="{StaticResource Mint}"/>
+                  <TextBlock Style="{StaticResource Heading}" Text="Phone audio"/>
+                </StackPanel>
+                <Border Style="{StaticResource Segments}" Margin="0,10,0,6">
+                  <UniformGrid Rows="1" x:Name="Sounds">
+                    <RadioButton Content="Phone only" Click="AudioClick"/>
+                    <RadioButton Content="scrcpy" Click="AudioClick"/>
+                    <RadioButton Content="Bridge" Click="AudioClick"/>
+                  </UniformGrid>
+                </Border>
+                <TextBlock x:Name="AudioHint" Style="{StaticResource Detail}"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <TextBlock x:Name="SessionHint" Margin="1,13,0,0" Style="{StaticResource Detail}" Text="To change recording or quality during a session, stop sharing and start again."/>
+        </StackPanel>
+
+        <StackPanel x:Name="Setup" Visibility="Collapsed" MaxWidth="800">
+          <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Click="Back" Content="Back to home"/>
+            <TextBlock Text="Connect your phone" FontSize="28" FontWeight="SemiBold"/>
+          </DockPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="Refresh" Click="RefreshClick" DockPanel.Dock="Right" Content="Refresh" Padding="13,6"/>
+                <TextBlock Text="Available devices" Style="{StaticResource Heading}"/>
+              </DockPanel>
+              <TextBlock x:Name="ListHint" Style="{StaticResource Detail}"/>
+              <ItemsControl x:Name="DeviceList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><Button Content="{Binding}" Margin="0,7,0,0" Click="Pick" HorizontalContentAlignment="Left"/></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="Wireless debugging"/>
+              <TextBlock Margin="0,8,0,0" Style="{StaticResource Detail}" Text="1   Join the same trusted Wi-Fi network on both devices. On Android, open Settings → About phone and tap Build number seven times to enable Developer options."/>
+              <TextBlock Margin="0,5,0,0" Style="{StaticResource Detail}" Text="2   In Settings → Developer options, turn on Wireless debugging and open it. Use Android 11 or later."/>
+              <Border Style="{StaticResource Segments}" HorizontalAlignment="Left" Margin="0,16,0,14">
+                <UniformGrid Rows="1" Width="384">
+                  <RadioButton x:Name="PairTab" Content="Pair new phone" Click="TabClick"/>
+                  <RadioButton x:Name="ConnectTab" Content="Already paired" Click="TabClick"/>
+                </UniformGrid>
+              </Border>
+              <StackPanel x:Name="PairPanel">
+                <TextBlock Text="3   Tap “Pair device with pairing code”. Leave that dialog open and copy its details below."/>
+                <TextBlock Style="{StaticResource Detail}" Text="The pairing port can differ from the connection port on the main screen." Margin="0,4,0,15"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <StackPanel Margin="0,0,12,0"><TextBlock Text="Pairing IP address"/><TextBox x:Name="PairIP" MaxLength="15" AutomationProperties.Name="Pairing IP address"/></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,12,0"><TextBlock Text="Pairing port"/><TextBox x:Name="PairPort" MaxLength="5" AutomationProperties.Name="Pairing port"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="Six-digit code"/><PasswordBox x:Name="Code" MaxLength="6" AutomationProperties.Name="Six-digit pairing code"/></StackPanel>
+                </Grid>
+                <Button x:Name="PairButton" IsDefault="True" HorizontalAlignment="Left" Margin="0,18,0,0" Style="{StaticResource Action}" Content="Pair phone" Click="PairClick"/>
+              </StackPanel>
+              <StackPanel x:Name="ConnectPanel">
+                <TextBlock Text="Select your phone above, or enter the IP address and port on the main Wireless debugging screen."/>
+                <TextBlock Style="{StaticResource Detail}" Text="The connection port can change and may differ from the pairing port. Once connected, choose Start Sharing." Margin="0,4,0,15"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel Margin="0,0,12,0"><TextBlock Text="Connection IP address"/><TextBox x:Name="ConnectIP" MaxLength="15" AutomationProperties.Name="Connection IP address"/></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,12,0"><TextBlock Text="Connection port"/><TextBox x:Name="ConnectPort" MaxLength="5" AutomationProperties.Name="Connection port"/></StackPanel>
+                  <Button x:Name="ConnectButton" IsDefault="True" Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource Action}" Content="Connect" Click="ConnectClick"/>
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="Advanced" Visibility="Collapsed" MaxWidth="800">
+          <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Click="Back" Content="Cancel"/>
+            <TextBlock Text="Settings" FontSize="28" FontWeight="SemiBold"/>
+          </DockPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Video limits" Style="{StaticResource Heading}"/>
+              <TextBlock Style="{StaticResource Detail}" Margin="0,6,0,15" Text="Lower the size or bitrate on busy Wi-Fi. Actual frame rate depends on the phone and content. Network quality affects delay. FLUX adds no video buffer."/>
+              <UniformGrid Rows="1">
+                <StackPanel Margin="0,0,12,0"><TextBlock Text="Long edge (320–4096 px)"/><TextBox x:Name="SizeInput" MaxLength="4" AutomationProperties.Name="Longest side in pixels"/></StackPanel>
+                <StackPanel Margin="0,0,12,0"><TextBlock Text="Frame rate (1–240 fps)"/><TextBox x:Name="RateInput" MaxLength="3" AutomationProperties.Name="Frame limit"/></StackPanel>
+                <StackPanel><TextBlock Text="Bitrate (1–100 Mbps)"/><TextBox x:Name="BitInput" MaxLength="3" AutomationProperties.Name="Bitrate"/></StackPanel>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,16">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="Recheck" DockPanel.Dock="Right" Content="Check again" Click="RecheckClick"/>
+                <TextBlock Style="{StaticResource Heading}" Text="Android tools"/>
+              </DockPanel>
+              <TextBlock x:Name="AdbDetails" Margin="0,12,0,6"/>
+              <TextBlock x:Name="ScrcpyDetails"/>
+              <TextBlock Style="{StaticResource Detail}" Margin="0,12,0,12" Text="Extract the full official Windows x64 scrcpy 5+ ZIP, including ADB and scrcpy-server. Choose the extracted folder below or use .tools or PATH. FLUX never downloads tools."/>
+              <WrapPanel>
+                <Button Content="Official releases ↗" Click="Releases" Margin="0,0,10,0"/>
+                <Button Content="Choose tools folder" Click="ChooseTools" Margin="0,0,10,0"/>
+                <Button Content="Use default search" Click="ResetTools"/>
+              </WrapPanel>
+              <TextBlock x:Name="SearchLocation" Style="{StaticResource Detail}" Margin="0,9,0,0"/>
+            </StackPanel>
+          </Border>
+          <Button Content="Save settings" Style="{StaticResource Action}" HorizontalAlignment="Left" Click="Apply"/>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
