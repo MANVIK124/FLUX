@@ -6,13 +6,14 @@ using System.Threading.Tasks;
 
 namespace Flux
 {
-    // A single scrcpy owner for either audio-only playback or the entire mirror.
+    // Each session owns one scrcpy process. Only one process should capture audio.
     public sealed class Session
     {
         readonly Process child;
         readonly Stopwatch uptime = Stopwatch.StartNew();
         readonly Stopwatch recording = new Stopwatch();
         public readonly bool Listening;
+        public readonly Sound Audio;
         public readonly string FileName;
         public readonly Task<int> Completion;
         public bool Ready, Complete, WriteFailed, AudioFailed, Stopping;
@@ -20,11 +21,11 @@ namespace Flux
         public string Elapsed { get { return recording.Elapsed.ToString(@"hh\:mm\:ss"); } }
         public bool SlowStart { get { return !Ready && uptime.Elapsed.TotalSeconds > 20; } }
 
-        public static string Arguments(string serial, Preferences p, bool listen, string file)
+        public static string Arguments(string serial, Preferences p, bool listen, string file, Sound? audio = null)
         {
             if (!Regex.IsMatch(serial, @"\A[a-zA-Z0-9_.:-]+\z")) throw new ArgumentException("Invalid device ID.");
             string args = "--serial=" + serial + " --no-control";
-            if (listen) args += " --no-window";
+            if (listen) args += " --no-window --no-video";
             else {
                 if (!Preferences.Valid(p.Size, p.Fps, p.Mbps)) throw new ArgumentException("Invalid video limits.");
                 args += " --video-buffer=0 --render-fit=letterbox --max-size=" + p.Size +
@@ -36,9 +37,9 @@ namespace Flux
                     args += " --record=\"" + file + "\"";
                 }
             }
-            if (listen || p.Audio == Sound.Bridge)
+            if (listen || (audio ?? p.Audio) == Sound.Bridge)
                 return args + " --require-audio --audio-codec=raw --audio-buffer=200";
-            return args + (p.Audio == Sound.Scrcpy ? " --require-audio --audio-codec=opus" : " --no-audio");
+            return args + ((audio ?? p.Audio) == Sound.Scrcpy ? " --require-audio --audio-codec=opus" : " --no-audio");
         }
 
         public static string RecordingPath(string folder)
@@ -55,11 +56,12 @@ namespace Flux
             }
         }
 
-        public Session(AndroidTools tools, string serial, Preferences p, bool listen, string file)
+        public Session(AndroidTools tools, string serial, Preferences p, bool listen, string file, Sound? audio = null)
         {
             Listening = listen;
+            Audio = listen ? Sound.Bridge : audio ?? p.Audio;
             FileName = file;
-            var info = AndroidTools.StartInfo(tools.Scrcpy, Arguments(serial, p, listen, file));
+            var info = AndroidTools.StartInfo(tools.Scrcpy, Arguments(serial, p, listen, file, Audio));
             info.EnvironmentVariables["ADB"] = tools.Adb;
             info.EnvironmentVariables.Remove("SCRCPY_SERVER_PATH");
             child = Process.Start(info);

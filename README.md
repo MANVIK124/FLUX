@@ -1,6 +1,6 @@
 # FLUX
 
-See your Android screen on your Windows PC over Wi-Fi. Play a game on your phone, watch it on a bigger screen, or record it. You can also listen through your PC headphones without sharing your screen.
+See your Android screen on your Windows PC over Wi-Fi. Play a game on your phone, watch it on a bigger screen, or record it. Listen through your PC headphones with or without screen sharing.
 
 [First-time setup](#first-time-setup) · [Connect again](#connect-again) · [Record a video](#record-a-video) · [Fix a problem](#fix-a-problem)
 
@@ -89,11 +89,15 @@ FLUX saves videos as `.mkv` files. Recording is off each time you open the app. 
 
 | Phone audio | Where you hear it | Sound in the video |
 | --- | --- | --- |
-| **Phone only** | On your phone | No |
+| **Phone only** | On your phone unless you click **Start listening** | No |
 | **scrcpy** | PC speakers or headphones | Yes, if the app allows it |
 | **Bridge** | PC speakers or headphones, with a small delay | Yes, if supported. Files are larger. |
 
-To hear your phone without showing its screen, connect it and click **Start listening**. Click **Sound settings** to choose your headphones. Click **Stop listening** before sharing your screen. If you use Audio Forwarder separately, close it first to avoid hearing sound twice.
+To control the screen and sound separately, choose **Phone only**. Click **Start Sharing** and **Start listening** in either order. You can stop one and keep the other going. Click **Sound settings** to choose your headphones.
+
+With **scrcpy** or **Bridge**, starting a share plays sound on the PC automatically. If you’re already listening, FLUX keeps that audio stream running separately unless you’re recording with sound. In that case, the recording takes over playback and **Stop Sharing** ends both.
+
+If you use Audio Forwarder separately, close it first to avoid hearing sound twice.
 
 ## Adjust the picture
 
@@ -102,7 +106,7 @@ Start with **Balanced**. Try **Fast** if the picture falls behind, **Gaming** fo
 - Rotate your phone to switch between portrait and landscape.
 - Resize the screen window to fit your desktop. Press **F11** in that window to enter or leave full screen.
 - Press **Left Alt + W** to remove black borders.
-- To change picture quality or sound, stop sharing, choose your settings and start again.
+- To change picture quality or the recording’s audio mode, stop sharing, choose your settings and start again.
 
 ## Fix a problem
 

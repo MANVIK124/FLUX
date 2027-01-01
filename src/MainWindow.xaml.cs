@@ -21,7 +21,8 @@ namespace Flux
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         AndroidTools tools = new AndroidTools(), candidate;
         Device selected;
-        Session session;
+        Session mirror, listener;
+        bool Running { get { return mirror != null || listener != null; } }
         string lastFile, chosenFolder, progress;
         bool busy, polling, stopping, closing, allowClose;
         int generation, ticks;
@@ -87,9 +88,6 @@ namespace Flux
             ((RadioButton)Sounds.Children[(int)prefs.Audio]).IsChecked = true;
             Limits.Text = (prefs.Preset < 0 ? "Custom   ·   " : "") + prefs.Size + " px long edge   ·   " +
                 prefs.Fps + " fps limit   ·   " + prefs.Mbps + " Mbps";
-            AudioHint.Text = prefs.Audio == Sound.Phone ? "Audio stays on Android. Recordings are silent." :
-                prefs.Audio == Sound.Bridge ? "Moves audio to PC. Raw MKV audio, 200 ms buffer." :
-                "Moves audio to PC. Records Opus audio in MKV.";
             Location.Text = prefs.Folder;
             Location.ToolTip = prefs.Folder;
             SessionHint.Text = Record.IsChecked == true
@@ -99,31 +97,35 @@ namespace Flux
 
         void Update()
         {
-            bool running = session != null, connected = selected != null;
-            bool listen = running && session.Listening;
+            bool running = Running, connected = selected != null;
+            bool sharing = mirror != null;
+            bool embedded = sharing && mirror.Audio != Sound.Phone;
+            Session audio = embedded ? mirror : listener;
+            bool listening = audio != null && !audio.AudioFailed;
             bool idle = !busy && !running && !stopping;
             bool main = Home.Visibility == Visibility.Visible;
             Settings.IsEnabled = main && idle;
             Setup.IsEnabled = Advanced.IsEnabled = !busy;
-            Options.IsEnabled = !running;
-            Options.Opacity = running ? 0.65 : 1;
+            Options.IsEnabled = !sharing && !stopping;
+            Options.Opacity = Options.IsEnabled ? 1 : 0.65;
             ToolStatus.Content = tools.CanShare ? "✓   ADB & scrcpy ready" : "Check Android tools  →";
             ToolStatus.IsEnabled = idle;
             DevicesButton.Visibility = VisibleIf(connected && !running);
             Disconnect.Visibility = VisibleIf(connected && !running && selected.Wireless);
             DevicesButton.IsEnabled = Disconnect.IsEnabled = idle;
-            Primary.IsEnabled = !busy && !stopping;
-            PrimaryText.Text = stopping ? "Stopping…" : listen ? "Stop Listening" : running ? "Stop Sharing" :
+            Primary.IsEnabled = !busy && !stopping && !closing;
+            PrimaryText.Text = sharing ? (mirror.Stopping ? "Stopping…" : "Stop Sharing") :
                 !tools.CanShare ? "Set Up Tools" : connected ? "Start Sharing" : "Connect Phone";
-            PrimaryIcon.Text = running ? "\uE71A" : connected ? "\uE768" : "\uE701";
-            StateLabel.Text = busy ? progress : stopping ? "Stopping" : running ?
-                (session.Ready ? (listen ? "Listening" : "Sharing") : "Starting…") :
+            PrimaryIcon.Text = sharing ? "\uE71A" : connected ? "\uE768" : "\uE701";
+            bool starting = (sharing && !mirror.Ready) || (listener != null && !listener.Ready);
+            StateLabel.Text = busy ? progress : stopping ? "Stopping" : starting ? "Starting…" :
+                sharing ? (listening ? "Sharing + listening" : "Sharing") : listener != null ? "Listening" :
                 connected ? (selected.Wireless ? "Wi-Fi connected" : "USB connected") : "Disconnected";
             StateLabel.Foreground = Dot.Fill = connected ? (Brush)FindResource("Mint") : (Brush)FindResource("Muted");
             TitleText.Text = connected ? selected.Model : "Wireless mirroring";
-            Subtitle.Text = running && !session.Ready ? "Waiting for Android. Keep your phone unlocked." :
-                running ? (listen ? "Audio only through the Windows default output. Stop listening before starting a mirror." :
-                "Mirror open in a separate window. Press F11 there to toggle fullscreen.") :
+            Subtitle.Text = starting ? "Waiting for Android. Keep your phone unlocked." :
+                sharing ? "Mirror open in a separate window. Press F11 there to toggle fullscreen." :
+                listener != null ? "Listening on this PC. You can start sharing your screen at any time." :
                 connected ? "Ready to share in a separate window. Choose your session settings below." :
                 "Connect your Android phone over Wi-Fi to mirror its screen and record gameplay on this PC.";
             if (Graphic.Connected != connected || Graphic.Live != running) {
@@ -131,15 +133,27 @@ namespace Flux
                 Graphic.Live = running;
                 Graphic.InvalidateVisual();
             }
-            AudioOnly.Content = listen ? "Stop listening" : "Start listening";
-            AudioOnly.IsEnabled = main && !busy && !stopping && (listen || (!running && connected && tools.CanShare));
-            AudioStatus.Text = !running ? "Audio bridge off   ·   Listen without sharing" :
-                session.AudioFailed ? "Phone audio failed" :
-                !listen && prefs.Audio == Sound.Phone ? "Audio stays on phone   ·   Bridge off" :
-                (listen || prefs.Audio == Sound.Bridge ? "Audio bridge" : "scrcpy audio") +
-                    (session.Ready ? " active   ·   Windows output" : " starting…");
-            RecTime.Text = running && session.FileName != null ? (session.WriteFailed ? "Recording failed" :
-                session.Recording ? "●  REC   " + session.Elapsed : "Preparing recording…") : "";
+            AudioOnly.Content = embedded ? "Audio with sharing" : listener != null ? "Stop listening" : "Start listening";
+            AudioOnly.IsEnabled = main && !busy && !stopping && !closing && !embedded && connected && tools.CanShare;
+            AudioStatus.Text = audio == null ? "Listen on this PC with or without screen sharing" :
+                audio.AudioFailed ? "Phone audio failed" :
+                (audio.Audio == Sound.Bridge ? "Audio bridge" : "scrcpy audio") +
+                    (audio.Ready ? " active   ·   Windows output" : " starting…");
+            AudioHint.Text = AudioHintFor(sharing ? mirror.Audio : prefs.Audio);
+            RecTime.Text = sharing && mirror.FileName != null ? (mirror.WriteFailed ? "Recording failed" :
+                mirror.Recording ? "●  REC   " + mirror.Elapsed : "Preparing recording…") : "";
+        }
+
+        string AudioHintFor(Sound sound)
+        {
+            if (listener != null) {
+                if (Record.IsChecked != true) return "Listening separately. You can stop sharing and keep listening.";
+                return sound == Sound.Phone ? "Listening on this PC. The recording will be silent." :
+                    "Sharing will take over playback and record sound. Stopping sharing will also stop playback.";
+            }
+            if (sound == Sound.Phone) return "Use Start listening for PC audio. Recordings are silent.";
+            return sound == Sound.Bridge ? "Moves audio to PC. Raw MKV audio, 200 ms buffer." :
+                "Moves audio to PC. Records Opus audio in MKV.";
         }
 
         async Task Work(string status, Func<Task> task)
@@ -160,9 +174,10 @@ namespace Flux
 
         async void Tick(object sender, EventArgs e)
         {
-            if (session != null) {
+            if (Running) {
                 Update();
-                if (session.SlowStart && !stopping) Subtitle.Text = "Still waiting for Android. Unlock the screen or stop and check the Wi-Fi connection.";
+                if (!stopping && ((mirror != null && mirror.SlowStart) || (listener != null && listener.SlowStart)))
+                    Subtitle.Text = "Still waiting for Android. Unlock the screen or stop and check the Wi-Fi connection.";
                 return;
             }
             if (++ticks % 14 != 0 || polling || busy || closing || !tools.CanConnect || Advanced.IsVisible) return;
@@ -183,7 +198,7 @@ namespace Flux
         {
             int observed = generation;
             var list = await tools.List(lifetime.Token);
-            if (observed != generation || closing || session != null) return;
+            if (observed != generation || closing || Running) return;
             var online = list.Where(d => d.State == "device").ToList();
             var old = selected;
             string target = preferred ?? (old == null ? prefs.Address : old.Serial);
@@ -282,8 +297,9 @@ namespace Flux
         {
             prefs.Audio = (Sound)Sounds.Children.IndexOf((RadioButton)sender);
             ShowOptions();
+            Update();
         }
-        void RecordingClick(object sender, RoutedEventArgs e) { ShowOptions(); }
+        void RecordingClick(object sender, RoutedEventArgs e) { ShowOptions(); Update(); }
 
         async void OpenSettings(object sender, RoutedEventArgs e)
         {
@@ -366,29 +382,36 @@ namespace Flux
 
         async void PrimaryClick(object sender, RoutedEventArgs e)
         {
-            if (session != null) await StopSession();
+            if (mirror != null) await StopSession(mirror);
             else if (!tools.CanShare) OpenSettings(sender, e);
             else if (selected == null) OpenDevices(sender, e);
             else await StartSession(false);
         }
         async void ToggleListening(object sender, RoutedEventArgs e)
         {
-            if (session != null) await StopSession();
+            if (listener != null) await StopSession(listener);
             else await StartSession(true);
         }
 
         async Task StartSession(bool listen)
         {
             generation++;
-            Notice.Visibility = Visibility.Collapsed;
+            if (!listen || !Reveal.IsVisible) Notice.Visibility = Visibility.Collapsed;
             Save();
             try {
                 string path = !listen && Record.IsChecked == true ? Session.RecordingPath(prefs.Folder) : null;
-                session = new Session(tools, selected.Serial, prefs, listen, path);
+                // A recording with sound needs the mirror to own the audio stream.
+                if (path != null && prefs.Audio != Sound.Phone && listener != null) {
+                    if (!await StopSession(listener) || selected == null) return;
+                    Notice.Visibility = Visibility.Collapsed;
+                }
+                var sound = listener != null && path == null ? Sound.Phone : prefs.Audio;
+                var current = new Session(tools, selected.Serial, prefs, listen, path, sound);
+                if (listen) listener = current;
+                else mirror = current;
                 Update();
-                var current = session;
                 int exit = await current.Completion;
-                if (exit == 2) selected = null;
+                if (exit == 2 && (listen ? mirror : listener) == null) selected = null;
                 bool failed = exit != 0 && !(listen && current.Stopping);
                 string result = exit == 2 ? "Device disconnected. Check Wi-Fi and Wireless debugging." :
                     failed ? "Could not stream. Check the device, unlock Android and try Phone only or Fast." :
@@ -400,18 +423,22 @@ namespace Flux
                     Notify(result + (saved ? " Saved " + Path.GetFileName(path) :
                         " Recording may be incomplete. Check the save folder and free space."),
                         !saved || failed || current.AudioFailed, exists ? path : null);
-                } else Notify(result, failed || current.AudioFailed);
+                } else if (!listen || failed || current.AudioFailed || !Reveal.IsVisible)
+                    Notify(result, failed || current.AudioFailed);
             } catch (Exception e) { Notify(e.Message, true); }
-            finally { session = null; Update(); }
+            finally {
+                if (listen) listener = null;
+                else mirror = null;
+                Update();
+            }
         }
 
-        async Task<bool> StopSession()
+        async Task<bool> StopSession(Session current)
         {
             if (stopping) return false;
             stopping = true;
             Update();
             try {
-                var current = session;
                 if (!await current.Stop()) {
                     if (MessageBox.Show(this, "scrcpy is still running. Forcing it to close may damage a recording. Force close?",
                         "FLUX", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -430,7 +457,12 @@ namespace Flux
             e.Cancel = true;
             if (closing || stopping) return;
             closing = true;
-            if (session != null && !await StopSession()) { closing = false; return; }
+            if ((mirror != null && !await StopSession(mirror)) ||
+                (listener != null && !await StopSession(listener))) {
+                closing = false;
+                Update();
+                return;
+            }
             timer.Stop();
             lifetime.Cancel();
             Save();

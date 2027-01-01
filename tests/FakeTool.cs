@@ -31,21 +31,37 @@ class FakeTool
             case "--serial=lost": return 2;
             case "--serial=error": Console.Error.WriteLine("ERROR: Recorder error"); return 1;
         }
+        // Fail if a second scrcpy process tries to capture the same phone audio.
+        if (args.Contains("--no-audio")) return Stream(args);
+        try {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "audio.lock");
+            using (new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose))
+                return Stream(args);
+        } catch (IOException) {
+            Console.Error.WriteLine("ERROR: Audio capture already in use");
+            return 1;
+        }
+    }
+
+    static int Stream(string[] args)
+    {
         if (args.Contains("--no-window")) {
             Console.WriteLine("[server] INFO: Device: test");
             System.Threading.Thread.Sleep(12000);
             return 0;
         }
-        string path = args.Single(s => s.StartsWith("--record=")).Substring(9);
+        string record = args.SingleOrDefault(s => s.StartsWith("--record="));
+        string path = record == null ? null : record.Substring(9);
         using (var form = new Form { StartPosition = FormStartPosition.Manual, Left = -4000, Text = "Test mirror" }) {
             var timeout = new Timer { Interval = 12000 };
             timeout.Tick += delegate { Environment.Exit(1); };
             timeout.Start();
             form.Shown += delegate {
                 Console.Error.WriteLine("INFO: Texture: 1080x1920");
-                Console.WriteLine("INFO: Recording started to mkv file: " + path);
+                if (path != null) Console.WriteLine("INFO: Recording started to mkv file: " + path);
             };
             form.FormClosing += delegate {
+                if (path == null) return;
                 File.WriteAllText(path, "Finalized");
                 Console.WriteLine("INFO: Recording complete to mkv file: " + path);
             };

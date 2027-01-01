@@ -75,8 +75,11 @@ class Checks
         string path = Session.RecordingPath(dir);
         Assert(!File.Exists(path) && path != Session.RecordingPath(dir), "unique recording names and no leftover probe file");
         var audioOnly = Session.Arguments(serial, prefs, true, null);
-        Assert(audioOnly.Contains("--no-window") && audioOnly.Contains("--audio-buffer=200") &&
+        Assert(audioOnly.Contains("--no-window") && audioOnly.Contains("--no-video") && audioOnly.Contains("--audio-buffer=200") &&
             !audioOnly.Contains("--fullscreen") && !audioOnly.Contains("--record"), "audio-only ignores mirror options");
+        var videoOnly = Session.Arguments(serial, prefs, false, null, Sound.Phone);
+        Assert(videoOnly.Contains("--no-audio") && !videoOnly.Contains("--require-audio") && prefs.Audio == Sound.Bridge,
+            "sharing alongside a listener preserves audio preferences");
         Assert(Session.Arguments(serial,prefs,false,path).Contains("--require-audio --audio-codec=raw --audio-buffer=200"),"bridge settings");
         var session = new Session(tools,serial,prefs,false,path);
         for (int i = 0; i < 50 && !session.Recording; i++) await Task.Delay(100);

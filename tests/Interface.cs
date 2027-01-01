@@ -83,26 +83,56 @@ class InterfaceChecks
         Click("ConnectButton");
         await Wait(() => Get<TextBlock>("PrimaryText").Text == "Start Sharing" && Get<Button>("Primary").IsEnabled &&
             settings.Address == "192.0.2.10:40001", "online after manual connection");
+        Click("AudioOnly");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Listening" && Get<Grid>("Options").IsEnabled &&
+            Get<TextBlock>("PrimaryText").Text == "Start Sharing", "listening leaves sharing available");
+        Click("Primary");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Sharing + listening" &&
+            Get<Button>("AudioOnly").IsEnabled && !Get<Button>("Settings").IsEnabled &&
+            !Get<Button>("Disconnect").IsVisible, "share while listening without duplicating audio");
+        Click("AudioOnly");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Sharing" && Get<Button>("AudioOnly").IsEnabled,
+            "stopping listening keeps the mirror open");
+        Click("AudioOnly");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Sharing + listening", "listen while sharing");
+        Click("Primary");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Listening" && Get<Button>("Primary").IsEnabled,
+            "stopping sharing keeps audio playing");
         Get<CheckBox>("Record").IsChecked = true;
         Click("Record");
         string output = settings.Folder;
         settings.Folder = Path.Combine(output, "missing");
         Click("Primary");
         await Wait(() => Get<TextBlock>("Message").Text.Contains("Cannot write") &&
-            Get<Grid>("Options").IsEnabled, "invalid recording folder allows retry");
+            Get<Grid>("Options").IsEnabled && Get<TextBlock>("StateLabel").Text == "Listening",
+            "invalid recording folder allows retry without stopping audio");
         settings.Folder = output;
         Click("Primary");
-        await Wait(() => Get<TextBlock>("RecTime").Text.Contains("REC") && !Get<Grid>("Options").IsEnabled, "recording locks session options");
+        await Wait(() => Get<TextBlock>("RecTime").Text.Contains("REC") && !Get<Grid>("Options").IsEnabled &&
+            !Get<Button>("AudioOnly").IsEnabled && Get<TextBlock>("AudioStatus").Text.Contains("scrcpy audio active"),
+            "recording takes over audio and locks session options");
         Click("Primary");
-        await Wait(() => Get<Button>("Reveal").IsVisible && Get<TextBlock>("Message").Text.Contains("Saved"), "clean stop reports saved recording");
-        Click("AudioOnly");
-        await Wait(() => Get<TextBlock>("StateLabel").Text=="Listening", "standalone listening");
-        Click("AudioOnly");
-        await Wait(() => Get<TextBlock>("PrimaryText").Text=="Start Sharing", "stop listening");
+        await Wait(() => Get<Button>("Reveal").IsVisible && Get<TextBlock>("Message").Text.Contains("Saved") &&
+            Get<Button>("Primary").IsEnabled, "clean stop reports saved recording");
+        Select("Sounds", 0);
         Click("Primary");
         await Wait(() => Get<TextBlock>("RecTime").Text.Contains("REC"), "second recording");
+        Click("AudioOnly");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Sharing + listening" &&
+            Get<TextBlock>("RecTime").Text.Contains("REC"), "listen during a silent recording");
+        Click("Primary");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Listening" && Get<Button>("Reveal").IsVisible,
+            "saving a silent recording keeps listening active");
+        Click("AudioOnly");
+        await Wait(() => Get<Button>("AudioOnly").IsEnabled && Get<TextBlock>("StateLabel").Text == "Wi-Fi connected" &&
+            Get<Button>("Reveal").IsVisible, "stop listening without losing the saved file link");
+        Click("AudioOnly");
+        Click("Primary");
+        await Wait(() => Get<TextBlock>("StateLabel").Text == "Sharing + listening" &&
+            Get<TextBlock>("RecTime").Text.Contains("REC"), "start both streams in quick succession");
         window.Close();
-        await Wait(() => !window.IsVisible, "window waits for scrcpy to finish");
+        await Wait(() => !window.IsVisible && !File.Exists(Path.Combine(settings.Tools, "audio.lock")),
+            "closing FLUX stops the listener and finalizes the mirror");
     }
 
     [STAThread]
@@ -119,7 +149,7 @@ class InterfaceChecks
             try {
                 await Run(settings);
                 var files = Directory.GetFiles(clips, "*.mkv");
-                if (files.Length != 2) throw new Exception("Expected two finalized files");
+                if (files.Length != 3) throw new Exception("Expected three finalized files");
                 foreach (string path in files) {
                     if (File.ReadAllText(path) != "Finalized") throw new Exception("Missing trailer");
                     File.Delete(path);
